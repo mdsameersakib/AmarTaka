@@ -101,6 +101,16 @@ export default function TransactionsPage() {
                 active={filters.typeFilter === "transfer"}
                 onClick={() => filters.setTypeFilter("transfer")}
               />
+              <FilterPill
+                label="Held"
+                active={filters.typeFilter === "pass_through"}
+                onClick={() => filters.setTypeFilter("pass_through")}
+              />
+              <FilterPill
+                label="Settled"
+                active={filters.typeFilter === "settlement"}
+                onClick={() => filters.setTypeFilter("settlement")}
+              />
             </FilterSummary>
 
             <SelectField

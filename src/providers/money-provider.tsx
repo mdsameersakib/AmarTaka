@@ -18,6 +18,7 @@ import { RecurringService } from "@/services/recurring-service";
 import { TransactionService } from "@/services/transaction-service";
 import { WalletService } from "@/services/wallet-service";
 import type {
+  BillSplitInput,
   BudgetGoal,
   CategorySpending,
   Loan,
@@ -30,7 +31,7 @@ import type {
   WalletBalance,
 } from "@/types/money";
 
-const STORAGE_KEY = "amarTakaData_v4";
+const STORAGE_KEY = "amarTakaData_v5";
 
 const DEMO_STATE: MoneyState = {
   wallets: ["Cash", "Bank"],
@@ -70,6 +71,7 @@ interface MoneyContextValue {
   allTransactions: Transaction[];
   recurring: RecurringPayment[];
   loans: Loan[];
+  people: string[];
   showCents: boolean;
   currencySymbol: string;
   accentColor: string;
@@ -80,6 +82,7 @@ interface MoneyContextValue {
   toggleThemeMode: () => void;
   // Transactions
   addTransaction: (input: TransactionInput) => void;
+  addBillSplit: (input: BillSplitInput) => void;
   addTransfer: (
     fromWallet: string,
     toWallet: string,
@@ -87,6 +90,7 @@ interface MoneyContextValue {
     fee?: number,
     note?: string,
   ) => void;
+  reconcileWallet: (walletName: string, actualBalance: number) => void;
   deleteTransaction: (id: number) => void;
   updateTransaction: (id: number, input: TransactionInput) => void;
   // Categories
@@ -110,10 +114,17 @@ interface MoneyContextValue {
   ) => void;
   deleteRecurring: (id: number) => void;
   payRecurring: (id: number, walletOverride?: string) => void;
+  undoPayRecurring: (id: number) => void;
   // Loans
   addLoan: (input: Omit<Loan, "id">) => void;
   deleteLoan: (id: number) => void;
   payLoan: (loanId: number, amount: number, walletOverride?: string) => void;
+  settlePersonLoans: (
+    personName: string,
+    direction: "borrowed" | "lent",
+    amount: number,
+    walletOverride?: string,
+  ) => void;
   // Budget goals
   budgetGoals: BudgetGoal[];
   setBudgetGoal: (category: string, monthlyLimit: number) => void;
@@ -156,10 +167,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      const raw =
-        window.localStorage.getItem(STORAGE_KEY) ||
-        window.localStorage.getItem("amarTakaData_v3") ||
-        window.localStorage.getItem("amarTakaData");
+      const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as MoneyState;
         const base = cloneDemoState();
@@ -248,9 +256,115 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   );
   const trend = useMemo(() => AnalyticsService.calculateTrend(state), [state]);
 
+  const people = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const loan of state.loans) {
+      const name = loan.lenderName.trim();
+      if (name && !map.has(name.toLowerCase())) {
+        map.set(name.toLowerCase(), name);
+      }
+    }
+    for (const tx of state.transactions) {
+      const name = tx.person?.trim();
+      if (name && !map.has(name.toLowerCase())) {
+        map.set(name.toLowerCase(), name);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [state.loans, state.transactions]);
+
   const addTransaction = useCallback((input: TransactionInput) => {
     setState((prev) => TransactionService.add(prev, input));
   }, []);
+
+  const addBillSplit = useCallback((input: BillSplitInput) => {
+    setState((prev) => {
+      const baseId = Date.now();
+      const validSplits = input.splits.filter(
+        (s) => s.person.trim() && s.amount > 0,
+      );
+      const othersTotal = validSplits.reduce((sum, s) => sum + s.amount, 0);
+      const newTransactions: Transaction[] = [];
+
+      if (input.myShare > 0) {
+        newTransactions.push({
+          id: baseId,
+          type: "expense",
+          amount: Number(input.myShare.toFixed(2)),
+          wallet: input.wallet,
+          category: input.category,
+          date: input.date,
+          note: input.note
+            ? `${input.note} (my share)`
+            : `${input.category} (my share)`,
+        });
+      }
+
+      if (othersTotal > 0) {
+        const names = validSplits.map((s) => s.person.trim()).join(", ");
+        newTransactions.push({
+          id: baseId + 1,
+          type: "pass_through",
+          direction: "out",
+          amount: Number(othersTotal.toFixed(2)),
+          wallet: input.wallet,
+          category: "Split",
+          person: names,
+          date: input.date,
+          note: input.note
+            ? `${input.note} (paid for ${names})`
+            : `Paid for ${names}`,
+        });
+      }
+
+      const newLoans: Loan[] = validSplits.map((s, idx) => ({
+        id: baseId + 10 + idx,
+        lenderName: s.person.trim(),
+        direction: "lent",
+        principal: Number(s.amount.toFixed(2)),
+        remaining: Number(s.amount.toFixed(2)),
+        interestRate: 0,
+        durationMonths: 1,
+        startDate: input.date,
+        emiAmount: Number(s.amount.toFixed(2)),
+        dueDate: input.date,
+        walletName: input.wallet,
+        note: input.note || input.category,
+      }));
+
+      return {
+        ...prev,
+        transactions: [...newTransactions, ...prev.transactions],
+        loans: [...newLoans, ...prev.loans],
+      };
+    });
+  }, []);
+
+  const reconcileWallet = useCallback(
+    (walletName: string, actualBalance: number) => {
+      setState((prev) => {
+        const { walletBalances: currentWallets } =
+          AnalyticsService.calculateTotalsAndWallets(prev);
+        const current =
+          currentWallets.find((w) => w.wallet === walletName)?.balance ?? 0;
+        const diff = Number((actualBalance - current).toFixed(2));
+        if (Math.abs(diff) < 0.005) return prev;
+
+        const adjustmentTx: Transaction = {
+          id: Date.now(),
+          type: "adjustment",
+          direction: diff > 0 ? "in" : "out",
+          amount: Math.abs(diff),
+          wallet: walletName,
+          category: "Adjustment",
+          date: formatLocalYMD(),
+          note: "Balance match",
+        };
+        return { ...prev, transactions: [adjustmentTx, ...prev.transactions] };
+      });
+    },
+    [],
+  );
 
   const addTransfer = useCallback(
     (
@@ -381,6 +495,10 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     setState((prev) => RecurringService.pay(prev, id, walletOverride));
   }, []);
 
+  const undoPayRecurring = useCallback((id: number) => {
+    setState((prev) => RecurringService.undoPay(prev, id));
+  }, []);
+
   // Loans
   const addLoan = useCallback((input: Omit<Loan, "id">) => {
     setState((prev) => LoanService.add(prev, input));
@@ -393,6 +511,26 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const payLoan = useCallback(
     (loanId: number, amount: number, walletOverride?: string) => {
       setState((prev) => LoanService.pay(prev, loanId, amount, walletOverride));
+    },
+    [],
+  );
+
+  const settlePersonLoans = useCallback(
+    (
+      personName: string,
+      direction: "borrowed" | "lent",
+      amount: number,
+      walletOverride?: string,
+    ) => {
+      setState((prev) =>
+        LoanService.settlePerson(
+          prev,
+          personName,
+          direction,
+          amount,
+          walletOverride,
+        ),
+      );
     },
     [],
   );
@@ -542,6 +680,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       allTransactions: sortedTransactions,
       recurring: state.recurring,
       loans: state.loans,
+      people,
       showCents: state.showCents,
       currencySymbol: state.currencySymbol,
       accentColor: state.accentColor,
@@ -552,7 +691,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       toggleThemeMode,
       budgetGoals: state.budgetGoals,
       addTransaction,
+      addBillSplit,
       addTransfer,
+      reconcileWallet,
       deleteTransaction,
       updateTransaction,
       addCategory,
@@ -566,9 +707,11 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       updateRecurring,
       deleteRecurring,
       payRecurring,
+      undoPayRecurring,
       addLoan,
       deleteLoan,
       payLoan,
+      settlePersonLoans,
       setBudgetGoal,
       removeBudgetGoal,
       resetDemoData,
@@ -588,11 +731,14 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       spendingByCategory,
       trend,
       sortedTransactions,
+      people,
       isDarkMode,
       setThemeMode,
       toggleThemeMode,
       addTransaction,
+      addBillSplit,
       addTransfer,
+      reconcileWallet,
       deleteTransaction,
       updateTransaction,
       addCategory,
@@ -606,9 +752,11 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       updateRecurring,
       deleteRecurring,
       payRecurring,
+      undoPayRecurring,
       addLoan,
       deleteLoan,
       payLoan,
+      settlePersonLoans,
       setBudgetGoal,
       removeBudgetGoal,
       resetDemoData,

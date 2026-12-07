@@ -309,8 +309,8 @@ export const applyThemeToDocument = (theme: ColorTheme, isDark = false) => {
   // Toggle .dark class for CSS selectors
   root.classList.toggle("dark", isDark);
 
-  // Keep mobile PWA status bar neutral (never tinted by accent header)
-  const statusBarColor = isDark ? "#000000" : "#ffffff";
+  // Sync mobile PWA status bar seamlessly with the active accent header color
+  const statusBarColor = isDark ? theme.darkHeader : theme.header;
   const themeMetas = document.querySelectorAll('meta[name="theme-color"]');
   if (themeMetas.length > 0) {
     themeMetas.forEach((meta) => {

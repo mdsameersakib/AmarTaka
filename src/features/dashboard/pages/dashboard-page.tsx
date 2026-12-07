@@ -44,6 +44,7 @@ export default function DashboardPage() {
     setFormData,
     openForm,
     handleSubmit,
+    handleBillSplitSubmit,
   } = useTransactionLauncher();
 
   const [activeAccordionId, setActiveAccordionId] = useState<string | null>(
@@ -59,6 +60,8 @@ export default function DashboardPage() {
         <SummaryCard
           label="Total Balance"
           amount={totals.total}
+          secondaryLabel="Safe to spend"
+          secondaryAmount={totals.safeToSpend}
           showCents={showCents}
           currencySymbol={currencySymbol}
         />
@@ -129,6 +132,7 @@ export default function DashboardPage() {
         wallets={state.wallets}
         categories={state.categories}
         onSubmit={handleSubmit}
+        onBillSplitSubmit={handleBillSplitSubmit}
       />
 
       <ManageDialog

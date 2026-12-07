@@ -83,27 +83,25 @@ export const LoanService = {
     walletOverride?: string,
   ): MoneyState => {
     const loan = state.loans.find((l) => l.id === loanId);
-    if (!loan) return state;
+    if (!loan || loan.remaining <= 0) return state;
 
     const today = formatLocalYMD();
     const actualPay = Math.min(payAmount, loan.remaining);
     const chosenWallet = walletOverride || loan.walletName;
-
-    // If you borrowed, repayment is an expense. If you lent, repayment is an income entering your wallet.
     const isBorrowed = loan.direction === "borrowed";
-    const txType = isBorrowed ? ("expense" as const) : ("income" as const);
-    const txNote = isBorrowed
-      ? `Repayment to ${loan.lenderName}`
-      : `Repayment received from ${loan.lenderName}`;
 
     const newTx = {
       id: Date.now(),
-      type: txType,
+      type: "settlement" as const,
+      direction: isBorrowed ? ("out" as const) : ("in" as const),
       amount: actualPay,
       wallet: chosenWallet,
-      category: isBorrowed ? "Loan Payment" : "Debt Recovery",
+      category: "Settlement",
+      person: loan.lenderName,
       date: today,
-      note: txNote,
+      note: isBorrowed
+        ? `Paid ${loan.lenderName}${loan.note ? ` (${loan.note})` : ""}`
+        : `Received from ${loan.lenderName}${loan.note ? ` (${loan.note})` : ""}`,
     };
 
     const newRemaining = Math.max(0, loan.remaining - actualPay);
@@ -115,6 +113,74 @@ export const LoanService = {
       loans: state.loans.map((l) =>
         l.id === loanId
           ? { ...l, remaining: newRemaining, dueDate: nextDue }
+          : l,
+      ),
+    };
+  },
+
+  settlePerson: (
+    state: MoneyState,
+    personName: string,
+    direction: "borrowed" | "lent",
+    payAmount: number,
+    walletOverride?: string,
+  ): MoneyState => {
+    const normalized = personName.trim().toLowerCase();
+    // Oldest active loans first (FIFO)
+    const matching = state.loans
+      .filter(
+        (l) =>
+          l.lenderName.trim().toLowerCase() === normalized &&
+          l.direction === direction &&
+          l.remaining > 0,
+      )
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+    if (matching.length === 0 || payAmount <= 0) return state;
+
+    let leftToApply = payAmount;
+    let totalApplied = 0;
+    const updatedMap = new Map<number, number>();
+
+    for (const loan of matching) {
+      if (leftToApply <= 0) break;
+      const take = Math.min(loan.remaining, leftToApply);
+      updatedMap.set(loan.id, Math.max(0, loan.remaining - take));
+      leftToApply -= take;
+      totalApplied += take;
+    }
+
+    if (totalApplied <= 0) return state;
+
+    const today = formatLocalYMD();
+    const chosenWallet =
+      walletOverride || matching[0]?.walletName || state.wallets[0] || "Cash";
+    const isBorrowed = direction === "borrowed";
+
+    const newTx = {
+      id: Date.now(),
+      type: "settlement" as const,
+      direction: isBorrowed ? ("out" as const) : ("in" as const),
+      amount: totalApplied,
+      wallet: chosenWallet,
+      category: "Settlement",
+      person: personName,
+      date: today,
+      note: isBorrowed
+        ? `Settled with ${personName}`
+        : `Received from ${personName}`,
+    };
+
+    return {
+      ...state,
+      transactions: [newTx, ...state.transactions],
+      loans: state.loans.map((l) =>
+        updatedMap.has(l.id)
+          ? {
+              ...l,
+              remaining: updatedMap.get(l.id) ?? l.remaining,
+              dueDate: computeNextLoanDueDate(l.startDate, l.durationMonths),
+            }
           : l,
       ),
     };

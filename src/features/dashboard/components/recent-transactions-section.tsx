@@ -55,7 +55,21 @@ export function RecentTransactionsSection({
           ) : (
             recentTransactions.map((tx) => {
               const isIncome = tx.type === "income";
+              const isExpense = tx.type === "expense";
               const isTransfer = tx.type === "transfer";
+              const isNonStat = !isIncome && !isExpense && !isTransfer;
+              const isPositiveFlow =
+                isIncome || (isNonStat && tx.direction === "in");
+              const prefix = isTransfer ? "⇄ " : isPositiveFlow ? "+" : "-";
+              const tagLabel =
+                tx.type === "pass_through"
+                  ? "Held"
+                  : tx.type === "settlement"
+                    ? "Settled"
+                    : tx.type === "adjustment"
+                      ? "Match"
+                      : null;
+
               return (
                 <SwipeableActionRow
                   key={tx.id}
@@ -70,29 +84,38 @@ export function RecentTransactionsSection({
                   )}
                 >
                   <div className="flex items-center justify-between gap-2 sm:gap-3">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
                       {isTransfer && (
                         <ArrowLeftRight className="h-3.5 w-3.5 text-blue-600 dark:text-sky-400 flex-shrink-0" />
                       )}
                       <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-text-dark)] truncate">
-                        {tx.note ? `${tx.category} - ${tx.note}` : tx.category}
+                        {tx.note
+                          ? `${tx.category} - ${tx.note}`
+                          : tx.person
+                            ? `${tx.category} - ${tx.person}`
+                            : tx.category}
                       </p>
+                      {tagLabel && (
+                        <span className="flex-shrink-0 rounded-md border border-[#0f172a]/30 bg-white px-1.5 py-0.5 text-[9px] font-black uppercase text-[#0f172a]/70">
+                          {tagLabel}
+                        </span>
+                      )}
                     </div>
                     <div
                       className={cn(
                         "text-xs sm:text-sm font-black whitespace-nowrap flex-shrink-0",
-                        isIncome && "text-green-700 dark:text-emerald-400",
-                        !isIncome &&
-                          !isTransfer &&
-                          "text-red-600 dark:text-rose-400",
-                        isTransfer && "text-blue-700 dark:text-sky-400",
+                        isTransfer
+                          ? "text-blue-700 dark:text-sky-400"
+                          : isPositiveFlow
+                            ? "text-green-700 dark:text-emerald-400"
+                            : "text-red-600 dark:text-rose-400",
                       )}
                     >
                       <MaskedAmount
                         amount={tx.amount}
                         showCents={showCents}
                         currencySymbol={currencySymbol}
-                        prefix={isIncome ? "+" : isTransfer ? "⇄ " : "-"}
+                        prefix={prefix}
                       />
                     </div>
                   </div>

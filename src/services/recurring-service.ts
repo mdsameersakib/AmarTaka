@@ -38,6 +38,33 @@ function computeNextDueDate(
   return formatLocalYMD(next);
 }
 
+export function isRecurringPaidThisCycle(
+  item: RecurringPayment,
+  todayStr = formatLocalYMD(),
+): boolean {
+  if (!item.lastPaidDate) return false;
+  const paidYMD = item.lastPaidDate.slice(0, 10);
+  if (item.frequency === "monthly") {
+    return paidYMD.slice(0, 7) === todayStr.slice(0, 7);
+  }
+  if (item.frequency === "yearly") {
+    return paidYMD.slice(0, 4) === todayStr.slice(0, 4);
+  }
+  // weekly: check if paid within the same Sunday-Saturday calendar week
+  const [py, pm, pd] = paidYMD.split("-").map(Number);
+  const [ty, tm, td] = todayStr.split("-").map(Number);
+  if (!py || !pm || !pd || !ty || !tm || !td) return false;
+  const paidDate = new Date(py, pm - 1, pd);
+  const todayDate = new Date(ty, tm - 1, td);
+  const startOfWeek = new Date(todayDate);
+  startOfWeek.setDate(todayDate.getDate() - todayDate.getDay());
+  startOfWeek.setHours(0, 0, 0, 0);
+  const endOfWeek = new Date(startOfWeek);
+  endOfWeek.setDate(startOfWeek.getDate() + 6);
+  endOfWeek.setHours(23, 59, 59, 999);
+  return paidDate >= startOfWeek && paidDate <= endOfWeek;
+}
+
 export const RecurringService = {
   add: (
     state: MoneyState,
@@ -111,6 +138,42 @@ export const RecurringService = {
       transactions: [newTx, ...state.transactions],
       recurring: state.recurring.map((r) =>
         r.id === id ? { ...r, lastPaidDate: today, nextDueDate } : r,
+      ),
+    };
+  },
+
+  undoPay: (state: MoneyState, id: number): MoneyState => {
+    const item = state.recurring.find((r) => r.id === id);
+    if (!item || !item.lastPaidDate) return state;
+
+    const paidDate = item.lastPaidDate;
+    const expectedNote = `Recurring: ${item.name}`;
+    let removed = false;
+    const transactions = state.transactions.filter((tx) => {
+      if (
+        !removed &&
+        tx.note === expectedNote &&
+        tx.date.slice(0, 10) === paidDate.slice(0, 10) &&
+        tx.amount === item.amount
+      ) {
+        removed = true;
+        return false;
+      }
+      return true;
+    });
+
+    const nextDueDate = computeNextDueDate(
+      item.frequency,
+      item.dueDay,
+      new Date(),
+      false,
+    );
+
+    return {
+      ...state,
+      transactions,
+      recurring: state.recurring.map((r) =>
+        r.id === id ? { ...r, lastPaidDate: null, nextDueDate } : r,
       ),
     };
   },

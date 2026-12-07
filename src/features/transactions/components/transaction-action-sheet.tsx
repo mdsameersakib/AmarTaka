@@ -49,6 +49,8 @@ export function TransactionActionSheet({
   const [category, setCategory] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
+  const [direction, setDirection] = useState<"in" | "out">("out");
+  const [person, setPerson] = useState("");
 
   useEffect(() => {
     if (transaction && open) {
@@ -63,13 +65,31 @@ export function TransactionActionSheet({
       setCategory(transaction.category);
       setDate(transaction.date);
       setNote(transaction.note ?? "");
+      setDirection(transaction.direction ?? "out");
+      setPerson(transaction.person ?? "");
     }
   }, [transaction, open, initialView, state.wallets]);
 
   if (!transaction) return null;
 
   const isIncome = transaction.type === "income";
+  const isExpense = transaction.type === "expense";
   const isTransfer = transaction.type === "transfer";
+  const isNonStat = !isIncome && !isExpense && !isTransfer;
+  const isPositiveFlow =
+    isIncome || (isNonStat && transaction.direction === "in");
+  const typeLabel =
+    transaction.type === "transfer"
+      ? "Transfer"
+      : transaction.type === "income"
+        ? "Income"
+        : transaction.type === "expense"
+          ? "Expense"
+          : transaction.type === "pass_through"
+            ? "Held"
+            : transaction.type === "settlement"
+              ? "Settled"
+              : "Match";
 
   const handleClose = () => {
     onOpenChange(false);
@@ -97,6 +117,13 @@ export function TransactionActionSheet({
       category: type === "transfer" ? "Transfer" : category,
       date,
       note,
+      direction:
+        type === "pass_through" ||
+        type === "settlement" ||
+        type === "adjustment"
+          ? direction
+          : undefined,
+      person: person.trim() || undefined,
       toWallet: type === "transfer" ? toWallet : undefined,
       transferFee:
         type === "transfer" && transferFee
@@ -129,14 +156,15 @@ export function TransactionActionSheet({
                     "text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border-2 border-[#0f172a]",
                     isIncome &&
                       "bg-[#dcfce7] text-[#14532d] dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800",
-                    !isIncome &&
-                      !isTransfer &&
+                    isExpense &&
                       "bg-[#fee2e2] text-red-700 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800",
                     isTransfer &&
                       "bg-[#f0f9ff] text-blue-700 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800",
+                    isNonStat &&
+                      "bg-[var(--accent-soft)] text-[var(--accent-text-dark)]",
                   )}
                 >
-                  {isTransfer ? "Transfer" : isIncome ? "Income" : "Expense"}
+                  {typeLabel}
                 </span>
                 <span className="text-xs font-bold text-[#0f172a]/60">
                   {formatDisplayDate(transaction.date)}
@@ -155,14 +183,16 @@ export function TransactionActionSheet({
               <p
                 className={cn(
                   "text-4xl font-black mt-1",
-                  isIncome && "text-green-700 dark:text-emerald-400",
-                  !isIncome && !isTransfer && "text-red-600 dark:text-rose-400",
-                  isTransfer && "text-blue-700 dark:text-sky-400",
+                  isTransfer
+                    ? "text-blue-700 dark:text-sky-400"
+                    : isPositiveFlow
+                      ? "text-green-700 dark:text-emerald-400"
+                      : "text-red-600 dark:text-rose-400",
                 )}
               >
                 <MaskedAmount
                   amount={transaction.amount}
-                  prefix={isIncome ? "+" : isTransfer ? "⇄ " : "-"}
+                  prefix={isTransfer ? "⇄ " : isPositiveFlow ? "+" : "-"}
                 />
               </p>
               <div className="mt-4 flex flex-col gap-1.5 text-xs text-[#0f172a]/80 font-semibold border-t-2 border-[#0f172a]/10 pt-3">

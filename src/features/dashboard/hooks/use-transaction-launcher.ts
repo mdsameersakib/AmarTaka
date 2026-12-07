@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { formatLocalYMD } from "@/lib/date";
 import { useMoney } from "@/providers/money-provider";
-import type { TransactionInput, TransactionType } from "@/types/money";
+import type {
+  BillSplitInput,
+  TransactionInput,
+  TransactionType,
+} from "@/types/money";
 
 export function useTransactionLauncher() {
-  const { state, addTransaction } = useMoney();
+  const { state, addTransaction, addBillSplit } = useMoney();
 
   const [isTypeSelectorOpen, setIsTypeSelectorOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -16,6 +20,8 @@ export function useTransactionLauncher() {
     category: state.categories[0] ?? "",
     date: formatLocalYMD(),
     note: "",
+    direction: "in",
+    person: "",
   });
 
   const openForm = (type: TransactionType) => {
@@ -24,21 +30,33 @@ export function useTransactionLauncher() {
       type,
       amount: 0,
       wallet: state.wallets[0] ?? "",
-      category: state.categories[0] ?? "",
+      category:
+        type === "pass_through" ? "Held" : (state.categories[0] ?? "Food"),
       date: formatLocalYMD(),
       note: "",
+      direction: "in",
+      person: "",
     });
     setIsFormOpen(true);
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!formData.wallet || !formData.category || !formData.date) return;
+    if (!formData.wallet || !formData.date || Number(formData.amount) <= 0) {
+      return;
+    }
     addTransaction({
       ...formData,
       type: formType,
+      category:
+        formType === "pass_through" ? "Held" : formData.category || "Other",
       amount: Number(formData.amount),
     });
+    setIsFormOpen(false);
+  };
+
+  const handleBillSplitSubmit = (input: BillSplitInput) => {
+    addBillSplit(input);
     setIsFormOpen(false);
   };
 
@@ -52,5 +70,6 @@ export function useTransactionLauncher() {
     setFormData,
     openForm,
     handleSubmit,
+    handleBillSplitSubmit,
   };
 }

@@ -11,11 +11,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useMoney } from "@/providers/money-provider";
-import type {
-  RecurringFrequency,
-  RecurringPayment,
-  TransactionType,
-} from "@/types/money";
+import type { RecurringFrequency, RecurringPayment } from "@/types/money";
 
 type RecurringFormSheetProps = {
   open: boolean;
@@ -41,7 +37,7 @@ export function RecurringFormSheet({
   const [dueDay, setDueDay] = useState(1);
   const [walletName, setWalletName] = useState(defaultWallet);
   const [category, setCategory] = useState(defaultCategory);
-  const [type, setType] = useState<TransactionType>("expense");
+  const [type, setType] = useState<"expense" | "income">("expense");
 
   useEffect(() => {
     if (editing) {
@@ -144,7 +140,9 @@ export function RecurringFormSheet({
               <Select
                 id="rec-type"
                 value={type}
-                onChange={(e) => setType(e.target.value as TransactionType)}
+                onChange={(e) =>
+                  setType(e.target.value as "expense" | "income")
+                }
                 className="h-12"
               >
                 <option value="expense">Expense</option>

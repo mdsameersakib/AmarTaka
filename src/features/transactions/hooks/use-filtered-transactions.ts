@@ -62,7 +62,13 @@ export function useFilteredTransactions(
         categoryFilter === "all" || tx.category === categoryFilter;
       if (!matchesCategory) return false;
 
-      const searchableText = [tx.note, tx.category, tx.wallet, tx.toWallet]
+      const searchableText = [
+        tx.note,
+        tx.category,
+        tx.wallet,
+        tx.toWallet,
+        tx.person,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();

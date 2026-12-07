@@ -6,6 +6,8 @@ type SummaryCardProps = {
   amount: number;
   accent?: "income" | "expense";
   pill?: string;
+  secondaryLabel?: string;
+  secondaryAmount?: number;
   showCents: boolean;
   currencySymbol: string;
 };
@@ -15,6 +17,8 @@ export function SummaryCard({
   amount,
   accent,
   pill,
+  secondaryLabel,
+  secondaryAmount,
   showCents,
   currencySymbol,
 }: SummaryCardProps) {
@@ -28,7 +32,7 @@ export function SummaryCard({
           "bg-[#fee2e2] dark:bg-[#2b0d12] dark:border-rose-900",
       )}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p
             className={cn(
@@ -59,6 +63,28 @@ export function SummaryCard({
             />
           </p>
         </div>
+
+        {secondaryLabel !== undefined && secondaryAmount !== undefined && (
+          <div className="min-w-0 flex-shrink-0 text-right">
+            <p className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.12em] sm:tracking-[0.2em] text-[#0f172a]/60 dark:text-[#94a3b8] truncate">
+              {secondaryLabel}
+            </p>
+            <p
+              className={cn(
+                "text-lg xs:text-xl sm:text-2xl font-black mt-0.5 sm:mt-1 whitespace-nowrap",
+                secondaryAmount < 0
+                  ? "text-red-600 dark:text-rose-400"
+                  : "text-[var(--accent-text-dark)]",
+              )}
+            >
+              <MaskedAmount
+                amount={secondaryAmount}
+                showCents={showCents}
+                currencySymbol={currencySymbol}
+              />
+            </p>
+          </div>
+        )}
       </div>
       {pill ? (
         <span className="mt-3 sm:mt-4 inline-flex rounded-full bg-[#0f172a] text-white dark:bg-white dark:text-[#0f172a] px-2.5 py-0.5 sm:px-3 sm:py-1 text-[10px] sm:text-xs font-bold uppercase shadow-neo-sm">
