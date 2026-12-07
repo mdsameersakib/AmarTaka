@@ -1,13 +1,38 @@
 "use client";
 
-import { CheckCircle, CreditCard } from "lucide-react";
-import { useMemo } from "react";
+import { ChevronDown } from "lucide-react";
+import { useMemo, useState } from "react";
 import { MaskedAmount } from "@/components/ui/masked-amount";
+import { SlideToConfirm } from "@/components/ui/slide-to-confirm";
+import { WalletSelectPopover } from "@/components/ui/wallet-select-popover";
 import { formatLocalYMD } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import { useMoney } from "@/providers/money-provider";
 
-export function RecurringSection() {
+type RecurringSectionProps = {
+  activeAccordionId?: string | null;
+  onToggleAccordion?: (id: string) => void;
+};
+
+export function RecurringSection({
+  activeAccordionId,
+  onToggleAccordion,
+}: RecurringSectionProps) {
   const { recurring, showCents, currencySymbol, payRecurring } = useMoney();
+  const [localExpandedId, setLocalExpandedId] = useState<string | null>(null);
+  const [selectedWallets, setSelectedWallets] = useState<
+    Record<number, string>
+  >({});
+
+  const currentExpanded =
+    onToggleAccordion !== undefined ? activeAccordionId : localExpandedId;
+  const toggleItem = (key: string) => {
+    if (onToggleAccordion) {
+      onToggleAccordion(key);
+    } else {
+      setLocalExpandedId((prev) => (prev === key ? null : key));
+    }
+  };
 
   const today = formatLocalYMD();
 
@@ -24,8 +49,8 @@ export function RecurringSection() {
   if (recurring.length === 0) {
     return (
       <div>
-        <h2 className="mb-3 text-lg font-black uppercase tracking-tight text-[#0f172a]">
-          Recurring
+        <h2 className="mb-3 text-base sm:text-lg font-black uppercase tracking-tight text-[#0f172a]">
+          Recurring Bills
         </h2>
         <p className="rounded-2xl border-2 border-dashed border-[#0f172a]/30 bg-[#fefce8] px-4 py-6 text-center text-xs font-semibold uppercase text-[#0f172a]/50">
           No recurring payments. Add them in Settings.
@@ -38,7 +63,7 @@ export function RecurringSection() {
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 flex-wrap">
         <h2 className="text-base sm:text-lg font-black uppercase tracking-tight text-[#0f172a]">
-          Recurring
+          Recurring Bills
         </h2>
         {monthlyFixedSpendings > 0 && (
           <div className="flex items-center gap-1.5 rounded-full border-2 border-[#0f172a] bg-[var(--accent-pill-bg)] px-3 py-1 shadow-neo-sm">
@@ -56,49 +81,97 @@ export function RecurringSection() {
           </div>
         )}
       </div>
-      <div className="space-y-3">
+
+      <div className="space-y-2.5">
         {recurring.map((item) => {
+          const accordionKey = `recurring-${item.id}`;
+          const isExpanded = currentExpanded === accordionKey;
           const isDue = item.nextDueDate <= today;
+          const payWallet = selectedWallets[item.id] ?? item.walletName;
+
           return (
             <div
               key={item.id}
-              className="flex items-center gap-3 rounded-2xl border-2 border-[#0f172a] bg-[var(--accent-subtle)] px-4 py-3 shadow-neo-sm"
+              className="rounded-2xl border-2 border-[#0f172a] bg-[var(--accent-subtle)] shadow-neo-sm transition-colors"
             >
-              <div className="rounded-2xl border-2 border-[#0f172a] bg-white p-2.5 shadow-neo-sm flex-shrink-0">
-                <CreditCard className="h-4 w-4 text-[#0f172a]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold uppercase text-[var(--accent-text-dark)] truncate">
-                  {item.name}
-                </p>
-                <p
-                  className={`text-xs font-semibold ${
-                    isDue
-                      ? "text-red-600 dark:text-red-400 font-bold"
-                      : "text-[#0f172a]/60 dark:text-[#94a3b8]"
-                  }`}
-                >
-                  {isDue ? "⚠ Due now" : `Due ${item.nextDueDate}`}
-                </p>
-              </div>
-              <div className="flex flex-col items-end gap-1">
-                <p className="text-sm font-black text-[#0f172a]">
-                  <MaskedAmount
-                    amount={item.amount}
-                    showCents={showCents}
-                    currencySymbol={currencySymbol}
+              <button
+                type="button"
+                onClick={() => toggleItem(accordionKey)}
+                aria-expanded={isExpanded}
+                className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition active:scale-[0.99]"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-black uppercase text-[var(--accent-text-dark)]">
+                    {item.name}
+                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                    <span className="rounded-md border border-[#0f172a]/20 bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#0f172a]/70">
+                      {item.category}
+                    </span>
+                    <span
+                      className={cn(
+                        isDue
+                          ? "font-bold text-red-600 dark:text-red-400"
+                          : "text-[#0f172a]/60",
+                      )}
+                    >
+                      {isDue ? "Due now" : `Due ${item.nextDueDate}`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <p className="text-sm font-black text-[#0f172a] whitespace-nowrap">
+                    <MaskedAmount
+                      amount={item.amount}
+                      showCents={showCents}
+                      currencySymbol={currencySymbol}
+                    />
+                  </p>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 text-[#0f172a]/60 transition-transform duration-200",
+                      isExpanded && "rotate-180",
+                    )}
                   />
-                </p>
-                {isDue && (
-                  <button
-                    type="button"
-                    onClick={() => payRecurring(item.id)}
-                    className="flex items-center gap-1 rounded-full border-2 border-[#0f172a] bg-[var(--accent-primary)] text-[var(--accent-contrast)] px-2.5 py-0.5 text-[10px] font-black uppercase shadow-neo-sm hover:opacity-90 active:scale-95 transition"
-                  >
-                    <CheckCircle className="h-3 w-3" /> Pay
-                  </button>
-                )}
-              </div>
+                </div>
+              </button>
+
+              {isExpanded && (
+                <div className="space-y-3 border-t-2 border-[#0f172a]/15 px-3.5 pb-3.5 pt-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-bold uppercase tracking-wide text-[#0f172a]/70">
+                      {item.type === "income" ? "Receive in" : "Pay from"}
+                    </span>
+                    <WalletSelectPopover
+                      value={payWallet}
+                      onChange={(wallet) =>
+                        setSelectedWallets((prev) => ({
+                          ...prev,
+                          [item.id]: wallet,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <SlideToConfirm
+                    label={
+                      <span>
+                        Slide to {item.type === "income" ? "Receive" : "Pay"}{" "}
+                        <MaskedAmount
+                          amount={item.amount}
+                          showCents={showCents}
+                          currencySymbol={currencySymbol}
+                        />
+                      </span>
+                    }
+                    onConfirm={() => {
+                      payRecurring(item.id, payWallet);
+                      toggleItem(accordionKey);
+                    }}
+                  />
+                </div>
+              )}
             </div>
           );
         })}

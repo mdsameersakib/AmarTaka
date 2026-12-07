@@ -309,6 +309,20 @@ export const applyThemeToDocument = (theme: ColorTheme, isDark = false) => {
   // Toggle .dark class for CSS selectors
   root.classList.toggle("dark", isDark);
 
+  // Keep mobile PWA status bar neutral (never tinted by accent header)
+  const statusBarColor = isDark ? "#000000" : "#ffffff";
+  const themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+  if (themeMetas.length > 0) {
+    themeMetas.forEach((meta) => {
+      meta.setAttribute("content", statusBarColor);
+    });
+  } else {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = statusBarColor;
+    document.head.appendChild(meta);
+  }
+
   if (isDark) {
     root.style.setProperty("--accent-primary", theme.darkPrimary);
     root.style.setProperty("--accent-contrast", theme.darkPrimaryContrast);

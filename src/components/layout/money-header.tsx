@@ -15,7 +15,7 @@ export function MoneyHeader() {
     pathname === "/settings" || pathname?.startsWith("/settings/");
 
   return (
-    <header className="sticky top-0 z-40 rounded-b-[28px] sm:rounded-b-[32px] border-b-4 border-[#0f172a] bg-[var(--accent-header)] backdrop-blur-md shadow-neo transition-colors duration-300">
+    <header className="sticky top-0 z-40 rounded-b-[28px] sm:rounded-b-[32px] border-b-4 border-[#0f172a] bg-[var(--accent-header)] pt-[env(safe-area-inset-top)] backdrop-blur-md shadow-neo transition-colors duration-300">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-2.5 px-3 pb-3 pt-3.5 sm:gap-4 sm:px-8 sm:pb-5 sm:pt-6">
         <div className="flex items-center justify-between">
           <Link

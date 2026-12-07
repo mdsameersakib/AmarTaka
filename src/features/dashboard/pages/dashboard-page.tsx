@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { FloatingActionLauncher } from "@/features/dashboard/components/floating-action-launcher";
 import { LoansSection } from "@/features/dashboard/components/loans-section";
 import { ManageDialog } from "@/features/dashboard/components/manage-dialog";
@@ -45,6 +46,13 @@ export default function DashboardPage() {
     handleSubmit,
   } = useTransactionLauncher();
 
+  const [activeAccordionId, setActiveAccordionId] = useState<string | null>(
+    null,
+  );
+  const toggleAccordion = (id: string) => {
+    setActiveAccordionId((prev) => (prev === id ? null : id));
+  };
+
   return (
     <div className="relative pb-32 sm:pb-36 flex flex-col gap-5 sm:gap-8">
       <section className="space-y-2.5 sm:space-y-3">
@@ -75,7 +83,6 @@ export default function DashboardPage() {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="min-w-0 lg:col-span-3 space-y-6">
           <WalletsSection walletBalances={walletBalances} />
-          <LoansSection />
           <RecentTransactionsSection
             recentTransactions={recentTransactions}
             showCents={showCents}
@@ -88,6 +95,10 @@ export default function DashboardPage() {
             showCents={showCents}
             currencySymbol={currencySymbol}
           />
+          <LoansSection
+            activeAccordionId={activeAccordionId}
+            onToggleAccordion={toggleAccordion}
+          />
         </div>
 
         <div className="min-w-0 space-y-6 rounded-[28px] sm:rounded-[32px] border-3 sm:border-4 border-[#0f172a] bg-white p-4 sm:p-6 shadow-neo lg:col-span-2">
@@ -96,7 +107,10 @@ export default function DashboardPage() {
             showCents={showCents}
             currencySymbol={currencySymbol}
           />
-          <RecurringSection />
+          <RecurringSection
+            activeAccordionId={activeAccordionId}
+            onToggleAccordion={toggleAccordion}
+          />
         </div>
       </section>
 

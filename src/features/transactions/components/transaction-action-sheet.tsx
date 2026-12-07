@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertTriangle, Pencil, Trash2, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -27,6 +26,7 @@ type TransactionActionSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   transaction: Transaction | null;
+  initialView?: SheetView;
 };
 
 type SheetView = "menu" | "edit" | "delete-confirm";
@@ -35,9 +35,10 @@ export function TransactionActionSheet({
   open,
   onOpenChange,
   transaction,
+  initialView = "menu",
 }: TransactionActionSheetProps) {
   const { state, updateTransaction, deleteTransaction } = useMoney();
-  const [view, setView] = useState<SheetView>("menu");
+  const [view, setView] = useState<SheetView>(initialView);
 
   // Edit form state
   const [type, setType] = useState<TransactionType>("expense");
@@ -51,7 +52,7 @@ export function TransactionActionSheet({
 
   useEffect(() => {
     if (transaction && open) {
-      setView("menu");
+      setView(initialView);
       setType(transaction.type);
       setAmountStr(String(transaction.amount));
       setWallet(transaction.wallet);
@@ -63,7 +64,7 @@ export function TransactionActionSheet({
       setDate(transaction.date);
       setNote(transaction.note ?? "");
     }
-  }, [transaction, open, state.wallets]);
+  }, [transaction, open, initialView, state.wallets]);
 
   if (!transaction) return null;
 
@@ -165,14 +166,11 @@ export function TransactionActionSheet({
                 />
               </p>
               <div className="mt-4 flex flex-col gap-1.5 text-xs text-[#0f172a]/80 font-semibold border-t-2 border-[#0f172a]/10 pt-3">
-                <div className="flex items-center gap-2">
-                  <Wallet className="h-4 w-4 text-[#0f172a]/50" />
-                  <span>
-                    {isTransfer
-                      ? `${transaction.wallet} → ${transaction.toWallet ?? "Wallet"}`
-                      : `Wallet: ${transaction.wallet}`}
-                  </span>
-                </div>
+                <span>
+                  {isTransfer
+                    ? `${transaction.wallet} → ${transaction.toWallet ?? "Wallet"}`
+                    : `Wallet: ${transaction.wallet}`}
+                </span>
                 {transaction.note && (
                   <p className="italic text-[#0f172a]/70">
                     "{transaction.note}"
@@ -181,14 +179,13 @@ export function TransactionActionSheet({
               </div>
             </div>
 
-            {/* Actions Grid: Edit & Delete */}
+            {/* Actions Grid: Edit & Delete (text-only, no icons) */}
             <div className="grid grid-cols-2 gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setView("edit")}
-                className="btn-neo flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-[#0f172a] bg-white p-4 shadow-neo-sm hover:bg-[var(--accent-soft)] transition"
+                className="btn-neo flex items-center justify-center rounded-2xl border-2 border-[#0f172a] bg-white py-4 shadow-neo-sm hover:bg-[var(--accent-soft)] transition"
               >
-                <Pencil className="h-5 w-5 text-[#0f172a]" />
                 <span className="text-sm font-black uppercase text-[#0f172a]">
                   Edit
                 </span>
@@ -197,9 +194,8 @@ export function TransactionActionSheet({
               <button
                 type="button"
                 onClick={() => setView("delete-confirm")}
-                className="btn-neo flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-[#0f172a] bg-red-50 p-4 shadow-neo-sm hover:bg-red-100 transition"
+                className="btn-neo flex items-center justify-center rounded-2xl border-2 border-[#0f172a] bg-red-50 py-4 shadow-neo-sm hover:bg-red-100 transition"
               >
-                <Trash2 className="h-5 w-5 text-red-600" />
                 <span className="text-sm font-black uppercase text-red-600">
                   Delete
                 </span>
@@ -412,14 +408,9 @@ export function TransactionActionSheet({
             >
               ← Back
             </button>
-            <div className="flex items-center gap-3 text-red-600">
-              <div className="rounded-2xl border-2 border-red-600 bg-red-100 p-2.5">
-                <AlertTriangle className="h-6 w-6" />
-              </div>
-              <SheetTitle className="text-2xl font-black text-[#0f172a]">
-                Delete Transaction?
-              </SheetTitle>
-            </div>
+            <SheetTitle className="text-2xl font-black text-[#0f172a]">
+              Delete Transaction?
+            </SheetTitle>
             <p className="text-sm text-[#0f172a]/70 mt-1">
               Are you sure you want to delete this{" "}
               <strong>{transaction.category}</strong> transaction of{" "}

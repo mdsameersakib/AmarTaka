@@ -3,33 +3,21 @@ import type { Transaction } from "@/types/money";
 
 export function usePaginatedTransactions(
   filteredTransactions: Transaction[],
-  itemsPerPage = 10,
+  daysPerPage = 7,
 ) {
   const [page, setPage] = useState(1);
 
-  // Reset page when filters change (i.e., when the filtered list changes)
+  // Reset page when filters change
   // biome-ignore lint/correctness/useExhaustiveDependencies: filteredTransactions is a function argument and critical for this effect
   useEffect(() => {
     setPage(1);
   }, [filteredTransactions]);
 
-  const displayedTransactions = useMemo(() => {
-    return filteredTransactions.slice(0, page * itemsPerPage);
-  }, [filteredTransactions, page, itemsPerPage]);
-
-  const hasMore = displayedTransactions.length < filteredTransactions.length;
-
-  const loadMore = () => {
-    if (hasMore) {
-      setPage((prev) => prev + 1);
-    }
-  };
-
-  const groupedByDate = useMemo(() => {
+  const allGroups = useMemo(() => {
     const groups: { date: string; items: Transaction[] }[] = [];
     const byKey = new Map<string, { date: string; items: Transaction[] }>();
 
-    displayedTransactions.forEach((tx) => {
+    filteredTransactions.forEach((tx) => {
       const key = tx.date.slice(0, 10);
       let group = byKey.get(key);
       if (!group) {
@@ -41,7 +29,24 @@ export function usePaginatedTransactions(
     });
 
     return groups;
-  }, [displayedTransactions]);
+  }, [filteredTransactions]);
+
+  const groupedByDate = useMemo(() => {
+    return allGroups.slice(0, page * daysPerPage);
+  }, [allGroups, page, daysPerPage]);
+
+  const displayedTransactions = useMemo(
+    () => groupedByDate.flatMap((g) => g.items),
+    [groupedByDate],
+  );
+
+  const hasMore = groupedByDate.length < allGroups.length;
+
+  const loadMore = () => {
+    if (hasMore) {
+      setPage((prev) => prev + 1);
+    }
+  };
 
   return { displayedTransactions, groupedByDate, hasMore, loadMore };
 }

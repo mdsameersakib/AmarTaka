@@ -109,11 +109,11 @@ interface MoneyContextValue {
     patch: Partial<Omit<RecurringPayment, "id">>,
   ) => void;
   deleteRecurring: (id: number) => void;
-  payRecurring: (id: number) => void;
+  payRecurring: (id: number, walletOverride?: string) => void;
   // Loans
   addLoan: (input: Omit<Loan, "id">) => void;
   deleteLoan: (id: number) => void;
-  payLoan: (loanId: number, amount: number) => void;
+  payLoan: (loanId: number, amount: number, walletOverride?: string) => void;
   // Budget goals
   budgetGoals: BudgetGoal[];
   setBudgetGoal: (category: string, monthlyLimit: number) => void;
@@ -377,8 +377,8 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     setState((prev) => RecurringService.delete(prev, id));
   }, []);
 
-  const payRecurring = useCallback((id: number) => {
-    setState((prev) => RecurringService.pay(prev, id));
+  const payRecurring = useCallback((id: number, walletOverride?: string) => {
+    setState((prev) => RecurringService.pay(prev, id, walletOverride));
   }, []);
 
   // Loans
@@ -390,9 +390,12 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
     setState((prev) => LoanService.delete(prev, id));
   }, []);
 
-  const payLoan = useCallback((loanId: number, amount: number) => {
-    setState((prev) => LoanService.pay(prev, loanId, amount));
-  }, []);
+  const payLoan = useCallback(
+    (loanId: number, amount: number, walletOverride?: string) => {
+      setState((prev) => LoanService.pay(prev, loanId, amount, walletOverride));
+    },
+    [],
+  );
 
   // Budget goals
   const setBudgetGoal = useCallback(

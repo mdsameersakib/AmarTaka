@@ -1,13 +1,9 @@
 "use client";
 
-import {
-  ArrowDownRight,
-  ArrowLeftRight,
-  ArrowUpRight,
-  MoreHorizontal,
-} from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowDownRight, ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import { useState } from "react";
 import { MaskedAmount } from "@/components/ui/masked-amount";
+import { SwipeableActionRow } from "@/components/ui/swipeable-action-row";
 import { TransactionActionSheet } from "@/features/transactions/components/transaction-action-sheet";
 import { formatDisplayDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -15,72 +11,42 @@ import type { Transaction } from "@/types/money";
 
 type TransactionItemProps = {
   transaction: Transaction;
+  isSwipeOpen?: boolean;
+  onSwipeOpenChange?: (open: boolean) => void;
 };
 
-export function TransactionItem({ transaction }: TransactionItemProps) {
+export function TransactionItem({
+  transaction,
+  isSwipeOpen = false,
+  onSwipeOpenChange,
+}: TransactionItemProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetInitialView, setSheetInitialView] = useState<
+    "menu" | "edit" | "delete-confirm"
+  >("menu");
+  const [localSwipeOpen, setLocalSwipeOpen] = useState(false);
+
   const isIncome = transaction.type === "income";
   const isTransfer = transaction.type === "transfer";
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const startCoords = useRef<{ x: number; y: number } | null>(null);
-  const isLongPressTriggered = useRef(false);
+  const swipeOpen = onSwipeOpenChange ? isSwipeOpen : localSwipeOpen;
+  const setSwipeOpen = onSwipeOpenChange ?? setLocalSwipeOpen;
 
-  const clearLongPress = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    startCoords.current = null;
-  };
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    isLongPressTriggered.current = false;
-    startCoords.current = { x: e.clientX, y: e.clientY };
-    clearLongPress();
-    timerRef.current = setTimeout(() => {
-      isLongPressTriggered.current = true;
-      setSheetOpen(true);
-      clearLongPress();
-    }, 450);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!startCoords.current) return;
-    const dx = Math.abs(e.clientX - startCoords.current.x);
-    const dy = Math.abs(e.clientY - startCoords.current.y);
-    if (dx > 10 || dy > 10) {
-      clearLongPress();
-    }
-  };
-
-  const handleClick = () => {
-    if (isLongPressTriggered.current) {
-      isLongPressTriggered.current = false;
-      return;
-    }
+  const openSheet = (view: "menu" | "edit" | "delete-confirm") => {
+    setSheetInitialView(view);
     setSheetOpen(true);
   };
 
   return (
     <>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: Long-press gesture container */}
-      <div
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            handleClick();
-          }
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={clearLongPress}
-        onPointerLeave={clearLongPress}
-        onPointerCancel={clearLongPress}
-        onClick={handleClick}
-        onContextMenu={(e) => e.preventDefault()}
-        className={cn(
-          "rounded-2xl border-2 border-[#0f172a] px-4 py-3 shadow-neo-sm cursor-pointer select-none transition active:scale-[0.98]",
+      <SwipeableActionRow
+        isOpen={swipeOpen}
+        onOpenChange={setSwipeOpen}
+        onEdit={() => openSheet("edit")}
+        onDelete={() => openSheet("delete-confirm")}
+        onLongPress={() => openSheet("menu")}
+        frontClassName={cn(
+          "px-3.5 py-3 sm:px-4",
           isIncome && "bg-[#dcfce7]",
           !isIncome && !isTransfer && "bg-[#fee2e2]",
           isTransfer && "bg-[#f0f9ff]",
@@ -113,47 +79,35 @@ export function TransactionItem({ transaction }: TransactionItemProps) {
                 : transaction.category}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            <div
-              className={cn(
-                "text-xs sm:text-sm font-black whitespace-nowrap",
-                isIncome && "text-green-700 dark:text-emerald-400",
-                !isIncome && !isTransfer && "text-red-600 dark:text-rose-400",
-                isTransfer && "text-blue-700 dark:text-sky-400",
-              )}
-            >
-              <MaskedAmount
-                amount={transaction.amount}
-                prefix={isIncome ? "+" : isTransfer ? "⇄ " : "-"}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSheetOpen(true);
-              }}
-              className="p-1 rounded-full text-[#0f172a]/40 hover:text-[#0f172a] hover:bg-black/5 dark:hover:bg-white/10 transition"
-              aria-label="Transaction options"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
+          <div
+            className={cn(
+              "text-xs sm:text-sm font-black whitespace-nowrap flex-shrink-0",
+              isIncome && "text-green-700 dark:text-emerald-400",
+              !isIncome && !isTransfer && "text-red-600 dark:text-rose-400",
+              isTransfer && "text-blue-700 dark:text-sky-400",
+            )}
+          >
+            <MaskedAmount
+              amount={transaction.amount}
+              prefix={isIncome ? "+" : isTransfer ? "⇄ " : "-"}
+            />
           </div>
         </div>
         <div className="mt-1 flex items-center justify-between text-[11px] text-[#0f172a]/70 pl-7 sm:pl-9">
           <span>{formatDisplayDate(transaction.date)}</span>
-          <span className="truncate max-w-[130px] sm:max-w-[200px] text-right">
+          <span className="truncate max-w-[140px] sm:max-w-[200px] text-right">
             {isTransfer
               ? `${transaction.wallet} → ${transaction.toWallet ?? "Wallet"}`
               : transaction.wallet}
           </span>
         </div>
-      </div>
+      </SwipeableActionRow>
 
       <TransactionActionSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         transaction={transaction}
+        initialView={sheetInitialView}
       />
     </>
   );

@@ -76,12 +76,18 @@ export const LoanService = {
     loans: state.loans.filter((l) => l.id !== id),
   }),
 
-  pay: (state: MoneyState, loanId: number, payAmount: number): MoneyState => {
+  pay: (
+    state: MoneyState,
+    loanId: number,
+    payAmount: number,
+    walletOverride?: string,
+  ): MoneyState => {
     const loan = state.loans.find((l) => l.id === loanId);
     if (!loan) return state;
 
     const today = formatLocalYMD();
     const actualPay = Math.min(payAmount, loan.remaining);
+    const chosenWallet = walletOverride || loan.walletName;
 
     // If you borrowed, repayment is an expense. If you lent, repayment is an income entering your wallet.
     const isBorrowed = loan.direction === "borrowed";
@@ -94,7 +100,7 @@ export const LoanService = {
       id: Date.now(),
       type: txType,
       amount: actualPay,
-      wallet: loan.walletName,
+      wallet: chosenWallet,
       category: isBorrowed ? "Loan Payment" : "Debt Recovery",
       date: today,
       note: txNote,

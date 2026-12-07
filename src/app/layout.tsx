@@ -26,12 +26,21 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
 };
 
 export const metadata: Metadata = {
   title: "Amar Taka - Money Management",
   description:
     "Neo-brutalist personal finance experience for tracking income, expenses, wallets, and categories.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Amar Taka",
+  },
   icons: {
     icon: "/icons/amartaka-192x192.png",
     apple: "/icons/amartaka-192x192.png",

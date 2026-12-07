@@ -81,18 +81,19 @@ export const RecurringService = {
     }),
   }),
 
-  pay: (state: MoneyState, id: number): MoneyState => {
+  pay: (state: MoneyState, id: number, walletOverride?: string): MoneyState => {
     const item = state.recurring.find((r) => r.id === id);
     if (!item) return state;
 
     const today = formatLocalYMD();
+    const chosenWallet = walletOverride || item.walletName;
 
     // create a transaction
     const newTx = {
       id: Date.now(),
       type: item.type,
       amount: item.amount,
-      wallet: item.walletName,
+      wallet: chosenWallet,
       category: item.category,
       date: today,
       note: `Recurring: ${item.name}`,

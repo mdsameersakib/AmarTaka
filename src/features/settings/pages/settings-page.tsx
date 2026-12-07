@@ -55,7 +55,7 @@ export default function SettingsPage() {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ManagerCard
           label="Categories"
-          description="Organize expense tags. Click to rename."
+          description="Organize expense tags. Hold to rename or delete."
           icon={<Tag className="h-5 w-5" />}
           items={state.categories}
           value={categoryInput}
@@ -70,7 +70,7 @@ export default function SettingsPage() {
         />
         <ManagerCard
           label="Wallets"
-          description="Cash, cards, and mobile wallets."
+          description="Cash, cards, and mobile wallets. Hold to delete."
           icon={<Wallet className="h-5 w-5" />}
           items={state.wallets}
           value={walletInput}
