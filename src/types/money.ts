@@ -73,6 +73,8 @@ export interface MoneyState {
   accentColor: string; // CSS color hex e.g. "#22c55e"
   balanceHidden: boolean;
   themeMode?: "light" | "dark" | "system";
+  syncKey?: string;
+  lastSyncAt?: string;
 }
 
 export interface MoneyTotals {

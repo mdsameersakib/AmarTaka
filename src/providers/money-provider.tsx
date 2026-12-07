@@ -13,6 +13,7 @@ import { formatLocalYMD } from "@/lib/date";
 import { applyThemeToDocument, findThemeByColor } from "@/lib/theme";
 import { AnalyticsService } from "@/services/analytics-service";
 import { CategoryService } from "@/services/category-service";
+import { generateSyncKey } from "@/services/daily-log-service";
 import { LoanService } from "@/services/loan-service";
 import { RecurringService } from "@/services/recurring-service";
 import { TransactionService } from "@/services/transaction-service";
@@ -32,6 +33,12 @@ import type {
 } from "@/types/money";
 
 const STORAGE_KEY = "amarTakaData_v5";
+const PRE_SYNC_KEY = "amarTaka_lastPreSync_v5";
+
+const withFreshSyncKey = (next: MoneyState): MoneyState => ({
+  ...next,
+  syncKey: generateSyncKey(),
+});
 
 const DEMO_STATE: MoneyState = {
   wallets: ["Cash", "Bank"],
@@ -138,6 +145,9 @@ interface MoneyContextValue {
   toggleBalanceHidden: () => void;
   exportBackup: () => void;
   importBackup: (json: string) => boolean;
+  applyDailyLog: (nextState: MoneyState) => void;
+  undoLastDailyLog: () => boolean;
+  canUndoDailyLog: boolean;
   isReady: boolean;
 }
 
@@ -147,6 +157,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<MoneyState>(() => cloneDemoState());
   const [isReady, setIsReady] = useState(false);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
+  const [canUndoDailyLog, setCanUndoDailyLog] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -179,6 +190,8 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
           accentColor: parsed.accentColor ?? base.accentColor,
           balanceHidden: parsed.balanceHidden ?? base.balanceHidden,
           themeMode: parsed.themeMode ?? base.themeMode ?? "system",
+          syncKey: parsed.syncKey ?? generateSyncKey(),
+          lastSyncAt: parsed.lastSyncAt,
           loans: (parsed.loans ?? []).map((l) => {
             const loan = l as Partial<Loan>;
             const durationMonths = loan.durationMonths || 12;
@@ -222,13 +235,14 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
             window.matchMedia("(prefers-color-scheme: dark)").matches);
         applyThemeToDocument(findThemeByColor(nextState.accentColor), isDark);
       } else {
-        const demo = cloneDemoState();
+        const demo = { ...cloneDemoState(), syncKey: generateSyncKey() };
         setState(demo);
         const isDark = window.matchMedia(
           "(prefers-color-scheme: dark)",
         ).matches;
         applyThemeToDocument(findThemeByColor(demo.accentColor), isDark);
       }
+      setCanUndoDailyLog(Boolean(window.localStorage.getItem(PRE_SYNC_KEY)));
     } catch {
       // ignore
     } finally {
@@ -274,7 +288,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   }, [state.loans, state.transactions]);
 
   const addTransaction = useCallback((input: TransactionInput) => {
-    setState((prev) => TransactionService.add(prev, input));
+    setState((prev) => withFreshSyncKey(TransactionService.add(prev, input)));
   }, []);
 
   const addBillSplit = useCallback((input: BillSplitInput) => {
@@ -332,11 +346,11 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
         note: input.note || input.category,
       }));
 
-      return {
+      return withFreshSyncKey({
         ...prev,
         transactions: [...newTransactions, ...prev.transactions],
         loans: [...newLoans, ...prev.loans],
-      };
+      });
     });
   }, []);
 
@@ -360,7 +374,10 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
           date: formatLocalYMD(),
           note: "Balance match",
         };
-        return { ...prev, transactions: [adjustmentTx, ...prev.transactions] };
+        return withFreshSyncKey({
+          ...prev,
+          transactions: [adjustmentTx, ...prev.transactions],
+        });
       });
     },
     [],
@@ -386,24 +403,29 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
           date: formatLocalYMD(),
           note: note || `${fromWallet} → ${toWallet}`,
         };
-        return { ...prev, transactions: [tx, ...prev.transactions] };
+        return withFreshSyncKey({
+          ...prev,
+          transactions: [tx, ...prev.transactions],
+        });
       });
     },
     [],
   );
 
   const deleteTransaction = useCallback((id: number) => {
-    setState((prev) => TransactionService.delete(prev, id));
+    setState((prev) => withFreshSyncKey(TransactionService.delete(prev, id)));
   }, []);
 
   const updateTransaction = useCallback(
     (id: number, input: TransactionInput) => {
-      setState((prev) => ({
-        ...prev,
-        transactions: prev.transactions.map((tx) =>
-          tx.id === id ? { ...tx, ...input, id } : tx,
-        ),
-      }));
+      setState((prev) =>
+        withFreshSyncKey({
+          ...prev,
+          transactions: prev.transactions.map((tx) =>
+            tx.id === id ? { ...tx, ...input, id } : tx,
+          ),
+        }),
+      );
     },
     [],
   );
@@ -492,25 +514,29 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const payRecurring = useCallback((id: number, walletOverride?: string) => {
-    setState((prev) => RecurringService.pay(prev, id, walletOverride));
+    setState((prev) =>
+      withFreshSyncKey(RecurringService.pay(prev, id, walletOverride)),
+    );
   }, []);
 
   const undoPayRecurring = useCallback((id: number) => {
-    setState((prev) => RecurringService.undoPay(prev, id));
+    setState((prev) => withFreshSyncKey(RecurringService.undoPay(prev, id)));
   }, []);
 
   // Loans
   const addLoan = useCallback((input: Omit<Loan, "id">) => {
-    setState((prev) => LoanService.add(prev, input));
+    setState((prev) => withFreshSyncKey(LoanService.add(prev, input)));
   }, []);
 
   const deleteLoan = useCallback((id: number) => {
-    setState((prev) => LoanService.delete(prev, id));
+    setState((prev) => withFreshSyncKey(LoanService.delete(prev, id)));
   }, []);
 
   const payLoan = useCallback(
     (loanId: number, amount: number, walletOverride?: string) => {
-      setState((prev) => LoanService.pay(prev, loanId, amount, walletOverride));
+      setState((prev) =>
+        withFreshSyncKey(LoanService.pay(prev, loanId, amount, walletOverride)),
+      );
     },
     [],
   );
@@ -523,17 +549,48 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       walletOverride?: string,
     ) => {
       setState((prev) =>
-        LoanService.settlePerson(
-          prev,
-          personName,
-          direction,
-          amount,
-          walletOverride,
+        withFreshSyncKey(
+          LoanService.settlePerson(
+            prev,
+            personName,
+            direction,
+            amount,
+            walletOverride,
+          ),
         ),
       );
     },
     [],
   );
+
+  const applyDailyLog = useCallback((nextState: MoneyState) => {
+    setState((prev) => {
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(PRE_SYNC_KEY, JSON.stringify(prev));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+      setCanUndoDailyLog(true);
+      return nextState;
+    });
+  }, []);
+
+  const undoLastDailyLog = useCallback((): boolean => {
+    if (typeof window === "undefined") return false;
+    try {
+      const raw = window.localStorage.getItem(PRE_SYNC_KEY);
+      if (!raw) return false;
+      const previous = JSON.parse(raw) as MoneyState;
+      window.localStorage.removeItem(PRE_SYNC_KEY);
+      setCanUndoDailyLog(false);
+      setState(previous);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
   // Budget goals
   const setBudgetGoal = useCallback(
@@ -722,6 +779,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       toggleBalanceHidden,
       exportBackup,
       importBackup,
+      applyDailyLog,
+      undoLastDailyLog,
+      canUndoDailyLog,
       isReady,
     }),
     [
@@ -767,6 +827,9 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
       toggleBalanceHidden,
       exportBackup,
       importBackup,
+      applyDailyLog,
+      undoLastDailyLog,
+      canUndoDailyLog,
       isReady,
     ],
   );

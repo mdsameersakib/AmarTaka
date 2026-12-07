@@ -6,6 +6,7 @@ import { DeleteWalletDialog } from "@/features/dashboard/components/dialogs/dele
 import { ManagerCard } from "@/features/settings/components/manager-card";
 import { AccentColorPicker } from "@/features/settings/components/sections/accent-color-picker";
 import { BackupRestore } from "@/features/settings/components/sections/backup-restore";
+import { DailyLogSync } from "@/features/settings/components/sections/daily-log-sync";
 import { DangerZone } from "@/features/settings/components/sections/danger-zone";
 import { DeveloperCredits } from "@/features/settings/components/sections/developer-credits";
 import { DisplaySettings } from "@/features/settings/components/sections/display-settings";
@@ -51,6 +52,8 @@ export default function SettingsPage() {
         />
         <AccentColorPicker />
       </section>
+
+      <DailyLogSync />
 
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ManagerCard
